@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ambulance SOS System</title>
+  <meta name="description" content="Ambulance SOS System with real-time GPS tracking and SOS alerts." />
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  
+  <!-- Leaflet Routing Machine -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+  
+  <!-- Socket.io -->
+  <script src="/socket.io/socket.io.js"></script>
+  
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!--                     LOGIN PAGE                         -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="login-page" class="page active">
+    <div class="login-bg"></div>
+    <div class="login-container">
+      <div class="login-header">
+        <div class="login-logo">
+          <div class="logo-icon">🚑</div>
+          <div class="logo-text">
+            <h1>Ambulance SOS System</h1>
+            <p>Smart Emergency Response</p>
+          </div>
+        </div>
+        <div class="login-badge">v2.0 LIVE</div>
+      </div>
+      
+      <!-- Role Selection -->
+      <div class="role-grid" id="role-grid">
+        <button class="role-card active" data-role="driver" id="role-driver">
+          <div class="role-icon">🚑</div>
+          <div class="role-info">
+            <span class="role-title">Ambulance Driver</span>
+            <span class="role-desc">SOS & GPS Tracking</span>
+          </div>
+        </button>
+        <button class="role-card" data-role="traffic" id="role-traffic">
+          <div class="role-icon">🚦</div>
+          <div class="role-info">
+            <span class="role-title">Traffic Officer</span>
+            <span class="role-desc">Route Management</span>
+          </div>
+        </button>
+        <button class="role-card" data-role="hospital" id="role-hospital">
+          <div class="role-icon">🏥</div>
+          <div class="role-info">
+            <span class="role-title">Hospital Staff</span>
+            <span class="role-desc">Patient Preparation</span>
+          </div>
+        </button>
+        <button class="role-card" data-role="patient" id="role-patient">
+          <div class="role-icon">🆘</div>
+          <div class="role-info">
+            <span class="role-title">Patient / Emergency Caller</span>
+            <span class="role-desc">Emergency SOS</span>
+          </div>
+        </button>
+      </div>
+      
+      <!-- Demo Credentials Hint -->
+      <div class="demo-hint" id="demo-hint">
+        <span class="demo-icon">💡</span>
+        <span id="demo-creds">driver1 / driver123</span>
+        <button class="demo-fill-btn" id="demo-fill-btn">Auto-Fill</button>
+      </div>
+      
+      <!-- Login Form -->
+      <form class="login-form" id="login-form">
+        <div class="form-group">
+          <label for="username">Username</label>
+          <div class="input-wrapper">
+            <span class="input-icon">👤</span>
+            <input type="text" id="username" placeholder="Enter your username" autocomplete="username" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="input-wrapper">
+            <span class="input-icon">🔒</span>
+            <input type="password" id="password" placeholder="Enter your password" autocomplete="current-password" required />
+            <button type="button" class="toggle-pw" id="toggle-pw">👁</button>
+          </div>
+        </div>
+        <div id="login-error" class="login-error hidden"></div>
+        <button type="submit" class="login-btn" id="login-btn">
+          <span class="btn-text">Sign In &amp; Enter System</span>
+          <span class="btn-icon">→</span>
+        </button>
+      </form>
+      
+      <div class="login-footer">
+        <span>Powered by Real-Time GPS &amp; Socket.IO</span>
+        <span class="dot">•</span>
+        <span>© 2024 Ambulance SOS System</span>
+      </div>
+    </div>
+  </div>
+  
+  
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!--                  DRIVER DASHBOARD                      -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="driver-dashboard" class="page dashboard driver-theme">
+    <nav class="topnav" id="driver-nav">
+      <div class="nav-brand">
+        <span class="nav-icon">🚑</span>
+        <span class="nav-title">Driver Dashboard</span>
+      </div>
+      <div class="nav-center">
+        <div class="nav-status" id="driver-status-pill">
+          <span class="status-dot idle"></span>
+          <span id="driver-status-text">STANDBY</span>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <div class="nav-user" id="driver-user-info">Loading...</div>
+        <button class="nav-logout" id="driver-logout">✕ Logout</button>
+      </div>
+    </nav>
+    
+    <div class="dashboard-layout driver-layout">
+      <!-- LEFT: Controls -->
+      <div class="dashboard-panel control-panel">
+        
+        <!-- Vehicle Card -->
+        <div class="panel-card vehicle-card">
+          <div class="card-header">
+            <span class="card-icon">🚑</span>
+            <h2>Vehicle Status</h2>
+          </div>
+          <div class="vehicle-details">
+            <div class="vd-item">
+              <span class="vd-label">Unit ID</span>
+              <span class="vd-value" id="driver-vehicle-id">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">Driver</span>
+              <span class="vd-value" id="driver-name-display">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">Current Lat</span>
+              <span class="vd-value" id="driver-lat">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">Current Lng</span>
+              <span class="vd-value" id="driver-lng">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">GPS Signal</span>
+              <span class="vd-value gps-signal" id="driver-gps-signal">🔴 Searching...</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Waiting for Patient SOS -->
+        <div class="panel-card" id="driver-waiting-card">
+          <div class="card-header">
+            <span class="card-icon">📡</span>
+            <h2>On Standby</h2>
+          </div>
+          <p style="color:#9ca3af; font-size:14px; text-align:center; padding:16px 0;">
+            Waiting for patient SOS requests...<br>
+            <span id="driver-gps-status-line" style="font-size:12px; margin-top:8px; display:inline-block;">GPS: Searching...</span>
+          </p>
+        </div>
+
+        <!-- Alert Radius Control (hidden by default) -->
+        <div class="panel-card radius-control-card hidden" id="driver-radius-card">
+          <div class="card-header">
+            <span class="card-icon">📡</span>
+            <h2>Alert Radius</h2>
+            <span class="badge radius-badge" id="driver-radius-badge">Active</span>
+          </div>
+          <div class="radius-controls">
+            <div class="radius-value-row">
+              <span class="radius-value-label">Current Radius:</span>
+              <span class="radius-value-display" id="driver-radius-display">1000 m</span>
+            </div>
+            <input type="range" id="driver-radius-slider"
+              min="200" max="5000" step="100" value="1000"
+              class="radius-slider" />
+            <div class="radius-presets">
+              <button class="radius-preset-btn" onclick="setRadiusPreset(500)">500m</button>
+              <button class="radius-preset-btn active" onclick="setRadiusPreset(1000)">1 km</button>
+              <button class="radius-preset-btn" onclick="setRadiusPreset(2000)">2 km</button>
+              <button class="radius-preset-btn" onclick="setRadiusPreset(5000)">5 km</button>
+            </div>
+            <div class="radius-stats-row">
+              <div class="radius-stat">
+                <span class="rs-num" id="driver-vehicles-in-radius">0</span>
+                <span class="rs-label">Vehicles Alerted</span>
+              </div>
+              <div class="radius-stat">
+                <span class="rs-num" id="driver-radius-updates">0</span>
+                <span class="rs-label">Radius Updates</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Quick Stats -->
+        <div class="panel-card stats-card">
+          <div class="card-header">
+            <span class="card-icon">📊</span>
+            <h2>Today's Stats</h2>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-num" id="driver-total-sos">0</span>
+              <span class="stat-label">SOS Triggered</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-num" id="driver-resolved-sos">0</span>
+              <span class="stat-label">Resolved</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-num" id="driver-hospitals-nearby">4</span>
+              <span class="stat-label">Hospitals Nearby</span>
+            </div>
+          </div>
+        </div>
+        
+      </div>
+      
+      <!-- RIGHT: Map -->
+      <div class="dashboard-panel map-panel">
+        <div class="map-toolbar">
+          <div class="map-toolbar-left">
+            <span class="map-title">📍 Live GPS Tracking</span>
+          </div>
+          <div class="map-toolbar-right">
+            <button class="map-btn active" id="driver-center-map">⊕ Center</button>
+            <button class="map-btn" id="driver-simulate-btn">▶ Simulate Movement</button>
+          </div>
+        </div>
+        <div id="driver-map" class="map-container"></div>
+        <div class="map-legend driver-legend">
+          <span class="legend-item"><span class="legend-dot ambulance"></span> Your Ambulance</span>
+          <span class="legend-item"><span class="legend-dot hospital"></span> Hospitals</span>
+          <span class="legend-item"><span class="legend-dot route"></span> Optimal Route</span>
+          <span class="legend-item"><span class="legend-dot radius-dot"></span> Alert Radius</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!--                TRAFFIC CONTROL DASHBOARD               -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="traffic-dashboard" class="page dashboard traffic-theme">
+    <nav class="topnav" id="traffic-nav">
+      <div class="nav-brand">
+        <span class="nav-icon">🚦</span>
+        <span class="nav-title">Traffic Control Center</span>
+      </div>
+      <div class="nav-center">
+        <div class="alert-ticker" id="traffic-alert-ticker">
+          <span class="ticker-dot"></span>
+          <span id="ticker-text">No active emergencies — All clear</span>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <div class="nav-user" id="traffic-user-info">Loading...</div>
+        <button class="nav-logout" id="traffic-logout">✕ Logout</button>
+      </div>
+    </nav>
+    
+    <div class="dashboard-layout traffic-layout">
+      
+      <!-- LEFT: Alert Panel -->
+      <div class="dashboard-panel alert-panel">
+        
+        <!-- Traffic Status -->
+        <div class="panel-card">
+          <div class="card-header">
+            <span class="card-icon">🚦</span>
+            <h2>Control Status</h2>
+          </div>
+          <div class="vehicle-details">
+            <div class="vd-item">
+              <span class="vd-label">Officer</span>
+              <span class="vd-value" id="traffic-officer-name">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">Zone</span>
+              <span class="vd-value" id="traffic-zone">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">Active Ambulances</span>
+              <span class="vd-value" id="traffic-active-amb">0</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">Alerts Today</span>
+              <span class="vd-value" id="traffic-alerts-today">0</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Active Emergencies -->
+        <div class="panel-card emergency-panel">
+          <div class="card-header">
+            <span class="card-icon">🚨</span>
+            <h2>Active Emergencies</h2>
+            <span class="badge" id="traffic-sos-count">0</span>
+          </div>
+          <div class="emergency-list" id="traffic-emergency-list">
+            <div class="empty-state">
+              <span>✅</span>
+              <p>No active emergencies</p>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Active Route Info (shown when SOS active) -->
+        <div class="panel-card hidden" id="traffic-route-card" style="border-left:4px solid #dc2626;">
+          <div class="card-header">
+            <span class="card-icon">🚑</span>
+            <h2>Active Route</h2>
+            <span class="sos-badge" id="traffic-route-badge" style="background:#dc2626;animation:blink 1s infinite;">LIVE</span>
+          </div>
+          <div class="sos-details">
+            <div class="sos-detail-item"><span class="sd-label">Ambulance</span><span class="sd-value" id="traffic-route-amb">--</span></div>
+            <div class="sos-detail-item"><span class="sd-label">Patient → Hospital</span><span class="sd-value" id="traffic-route-hosp">--</span></div>
+            <div class="sos-detail-item"><span class="sd-label">Dist to Patient</span><span class="sd-value" id="traffic-route-dist-pat">--</span></div>
+            <div class="sos-detail-item"><span class="sd-label">Dist to Hospital</span><span class="sd-value" id="traffic-route-dist-hosp">--</span></div>
+            <div class="sos-detail-item"><span class="sd-label">ETA to Hospital</span><span class="sd-value" id="traffic-route-eta" style="color:#dc2626;font-weight:800;font-size:16px;">--</span></div>
+          </div>
+        </div>
+
+        <!-- Signal Control — junctions loaded dynamically -->
+        <div class="panel-card signal-card">
+          <div class="card-header">
+            <span class="card-icon">🚦</span>
+            <h2>Junction Signals</h2>
+            <span class="badge" id="traffic-junc-count">0</span>
+          </div>
+          <div id="signal-grid" style="max-height:340px;overflow-y:auto;padding:4px 0;">
+            <div class="empty-state"><span>🚦</span><p>Loading junctions...</p></div>
+          </div>
+        </div>
+        
+      </div>
+      
+      <!-- RIGHT: Map -->
+      <div class="dashboard-panel map-panel">
+        <div class="map-toolbar">
+          <div class="map-toolbar-left">
+            <span class="map-title">🗺️ Live Traffic & Ambulance Map</span>
+          </div>
+          <div class="map-toolbar-right">
+            <button class="map-btn active" id="traffic-center-map">⊕ Center All</button>
+            <button class="map-btn" id="traffic-clear-all-btn" onclick="clearAllSignals()">🟢 Clear All Signals</button>
+          </div>
+        </div>
+        <div id="traffic-map" class="map-container"></div>
+        <div class="map-legend">
+          <span class="legend-item"><span class="legend-dot ambulance"></span> Ambulances</span>
+          <span class="legend-item"><span class="legend-dot hospital"></span> Hospitals</span>
+          <span class="legend-item"><span class="legend-dot sos-route"></span> Emergency Route</span>
+          <span class="legend-item"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#dc2626;margin-right:4px;"></span> 🔴 Red Signal</span>
+          <span class="legend-item"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#16a34a;margin-right:4px;"></span> 🟢 Green Signal</span>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+
+  
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!--                 HOSPITAL DASHBOARD                     -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="hospital-dashboard" class="page dashboard hospital-theme">
+    <nav class="topnav">
+      <div class="nav-brand">
+        <span class="nav-icon">🏥</span>
+        <span class="nav-title">Hospital Emergency Command</span>
+      </div>
+      <div class="nav-center">
+        <div class="prep-status" id="hospital-prep-status">
+          <span class="status-dot idle"></span>
+          <span>Emergency Bay: <strong id="hospital-bay-status">Standby</strong></span>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <div class="nav-user" id="hospital-user-info">Loading...</div>
+        <button class="nav-logout" id="hospital-logout">✕ Logout</button>
+      </div>
+    </nav>
+    
+    <div class="dashboard-layout hospital-layout">
+      
+      <!-- LEFT: Info Panel -->
+      <div class="dashboard-panel hospital-panel">
+        
+        <!-- Hospital Info -->
+        <div class="panel-card">
+          <div class="card-header">
+            <span class="card-icon">🏥</span>
+            <h2>My Hospital</h2>
+          </div>
+          <div class="vehicle-details">
+            <div class="vd-item">
+              <span class="vd-label">Staff Name</span>
+              <span class="vd-value" id="hospital-staff-name">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">Department</span>
+              <span class="vd-value" id="hospital-dept">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">Hospital</span>
+              <span class="vd-value" id="hospital-name-display">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">Beds Available</span>
+              <span class="vd-value" id="hospital-beds">--</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Incoming Alert Banner -->
+        <div class="panel-card incoming-alert hidden" id="hospital-incoming-alert">
+          <div class="alert-pulse-header">
+            <div class="alert-pulse-icon">🚨</div>
+            <div class="alert-pulse-text">
+              <h3>INCOMING AMBULANCE!</h3>
+              <p id="hospital-alert-vehicle">Vehicle --</p>
+            </div>
+          </div>
+          <div class="eta-display">
+            <div class="eta-circle">
+              <span class="eta-num" id="hospital-eta-num">--</span>
+              <span class="eta-unit">MIN</span>
+            </div>
+            <div class="eta-info">
+              <div class="eta-info-item">
+                <span>📍 Distance:</span>
+                <strong id="hospital-alert-dist">--</strong>
+              </div>
+              <div class="eta-info-item">
+                <span>🚑 Vehicle:</span>
+                <strong id="hospital-alert-amb">--</strong>
+              </div>
+              <div class="eta-info-item">
+                <span>👤 Driver:</span>
+                <strong id="hospital-alert-driver">--</strong>
+              </div>
+            </div>
+          </div>
+          <div class="prep-checklist">
+            <h4>Emergency Preparation Checklist</h4>
+            <label class="check-item"><input type="checkbox" id="chk1" /> Alert trauma team</label>
+            <label class="check-item"><input type="checkbox" id="chk2" /> Prepare emergency bay</label>
+            <label class="check-item"><input type="checkbox" id="chk3" /> Ready crash cart &amp; defibrillator</label>
+            <label class="check-item"><input type="checkbox" id="chk4" /> Notify on-call surgeon</label>
+            <label class="check-item"><input type="checkbox" id="chk5" /> Clear emergency entrance</label>
+          </div>
+        </div>
+        
+        <!-- Event History -->
+        <div class="panel-card">
+          <div class="card-header">
+            <span class="card-icon">📋</span>
+            <h2>SOS Event History</h2>
+          </div>
+          <div class="event-list" id="hospital-event-list">
+            <div class="empty-state"><span>📋</span><p>No events yet</p></div>
+          </div>
+        </div>
+        
+      </div>
+      
+      <!-- RIGHT: Map -->
+      <div class="dashboard-panel map-panel">
+        <div class="map-toolbar">
+          <div class="map-toolbar-left">
+            <span class="map-title">🏥 Incoming Ambulance Tracker</span>
+          </div>
+          <div class="map-toolbar-right">
+            <button class="map-btn active" id="hospital-center-map">⊕ Center</button>
+          </div>
+        </div>
+        <div id="hospital-map" class="map-container"></div>
+        <div class="map-legend">
+          <span class="legend-item"><span class="legend-dot ambulance"></span> Inbound Ambulance</span>
+          <span class="legend-item"><span class="legend-dot hospital-mine"></span> This Hospital</span>
+          <span class="legend-item"><span class="legend-dot route"></span> Inbound Route</span>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+  
+  
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!--                 VEHICLE DASHBOARD                      -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="vehicle-dashboard" class="page dashboard vehicle-theme">
+    <nav class="topnav">
+      <div class="nav-brand">
+        <span class="nav-icon">🚗</span>
+        <span class="nav-title">Vehicle Alert System</span>
+      </div>
+      <div class="nav-center">
+        <div class="nav-status" id="vehicle-status-pill">
+          <span class="status-dot idle"></span>
+          <span id="vehicle-status-text">MONITORING</span>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <div class="nav-user" id="vehicle-user-info">Loading...</div>
+        <button class="nav-logout" id="vehicle-logout">✕ Logout</button>
+      </div>
+    </nav>
+    
+    <div class="dashboard-layout vehicle-layout">
+      
+      <!-- LEFT -->
+      <div class="dashboard-panel vehicle-panel">
+        
+        <!-- My Vehicle -->
+        <div class="panel-card">
+          <div class="card-header">
+            <span class="card-icon">🚗</span>
+            <h2>My Vehicle</h2>
+          </div>
+          <div class="vehicle-details">
+            <div class="vd-item">
+              <span class="vd-label">Driver</span>
+              <span class="vd-value" id="vehicle-driver-name">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">Vehicle No</span>
+              <span class="vd-value" id="vehicle-number-display">--</span>
+            </div>
+            <div class="vd-item">
+              <span class="vd-label">My Location</span>
+              <span class="vd-value" id="vehicle-my-location">--</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Emergency Alert -->
+        <div class="panel-card emergency-alert-card hidden" id="vehicle-emergency-card">
+          <div class="emergency-alert-header">
+            <div class="emergency-siren">🚨</div>
+            <h2>AMBULANCE APPROACHING!</h2>
+          </div>
+          <div class="emergency-directions">
+            <div class="direction-arrow" id="vehicle-direction-arrow">→</div>
+            <div class="direction-text">
+              <p>Ambulance <strong id="vehicle-alert-ambid">--</strong></p>
+              <p>Heading to <strong id="vehicle-alert-hospital">--</strong></p>
+            </div>
+          </div>
+          <div class="pullover-instruction">
+            <span>⚠️</span>
+            <span>PLEASE PULL OVER AND GIVE WAY IMMEDIATELY</span>
+          </div>
+          <div class="radius-distance-display" id="vehicle-radius-distance">
+            📡 Ambulance is <strong id="vehicle-amb-distance">--</strong> away
+          </div>
+          <button class="acknowledged-btn" id="vehicle-acknowledge-btn" onclick="acknowledgeAlert()">
+            ✅ I've Pulled Over
+          </button>
+        </div>
+        
+        <!-- Nearby Ambulances -->
+        <div class="panel-card">
+          <div class="card-header">
+            <span class="card-icon">📡</span>
+            <h2>Nearby Ambulances</h2>
+          </div>
+          <div class="nearby-list" id="vehicle-nearby-list">
+            <div class="empty-state"><span>🟢</span><p>No ambulances nearby</p></div>
+          </div>
+        </div>
+        
+        <!-- Alert History -->
+        <div class="panel-card">
+          <div class="card-header">
+            <span class="card-icon">🔔</span>
+            <h2>Alert History</h2>
+          </div>
+          <div class="alert-history" id="vehicle-alert-history">
+            <div class="empty-state"><span>🔔</span><p>No alerts received</p></div>
+          </div>
+        </div>
+        
+      </div>
+      
+      <!-- RIGHT: Map -->
+      <div class="dashboard-panel map-panel">
+        <div class="map-toolbar">
+          <div class="map-toolbar-left">
+            <span class="map-title">📡 Live Ambulance Alert Map</span>
+          </div>
+          <div class="map-toolbar-right">
+            <button class="map-btn active" id="vehicle-center-map">⊕ Center</button>
+          </div>
+        </div>
+        <div id="vehicle-map" class="map-container"></div>
+        <div class="map-legend">
+          <span class="legend-item"><span class="legend-dot me"></span> My Location</span>
+          <span class="legend-item"><span class="legend-dot sos-amb"></span> Active Ambulance</span>
+          <span class="legend-item"><span class="legend-dot radius-dot"></span> Alert Radius</span>
+          <span class="legend-item"><span class="legend-dot hospital"></span> Hospitals</span>
+        </div>
+      </div>
+      
+    </div>
+  </div>
+  
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!--                 PATIENT SOS DASHBOARD                  -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="patient-dashboard" class="page dashboard patient-theme">
+    <nav class="topnav">
+      <div class="nav-brand">
+        <span class="nav-icon">🆘</span>
+        <span class="nav-title">Emergency SOS</span>
+      </div>
+      <div class="nav-center">
+        <div class="nav-status" id="patient-status-pill">
+          <span class="status-dot idle"></span>
+          <span id="patient-status-text">READY</span>
+        </div>
+      </div>
+      <div class="nav-actions">
+        <div class="nav-user" id="patient-user-info">Loading...</div>
+        <button class="nav-logout" id="patient-logout">✕ Logout</button>
+      </div>
+    </nav>
+
+    <div class="dashboard-layout patient-layout">
+      <!-- LEFT: SOS Controls -->
+      <div class="dashboard-panel patient-panel">
+
+        <!-- Incoming SOS Card for driver (hidden by default) -->
+        <div class="panel-card patient-incoming-card hidden" id="patient-incoming-sos-card">
+          <div class="card-header">
+            <span class="card-icon animate-pulse">🚨</span>
+            <h2>Incoming SOS Request</h2>
+          </div>
+          <div id="patient-sos-card-body"></div>
+        </div>
+
+        <!-- Patient SOS Trigger Card -->
+        <div class="panel-card patient-sos-trigger-card" id="patient-sos-trigger-area">
+          <div class="card-header">
+            <span class="card-icon">👤</span>
+            <h2 id="patient-welcome-name">Welcome</h2>
+          </div>
+          <p class="patient-sos-desc">If you are in a medical emergency, press the button below.<br>The nearest available ambulance will be dispatched to your location automatically.</p>
+
+          <div class="patient-sos-center">
+            <div class="patient-sos-ring-container" id="patient-sos-ring-container">
+              <div class="patient-sos-ring p-ring1"></div>
+              <div class="patient-sos-ring p-ring2"></div>
+              <button class="patient-sos-btn" id="patient-call-btn" onclick="patientTriggerSOS()">
+                <span class="patient-sos-icon">🚨</span>
+                <span class="patient-sos-label">CALL AMBULANCE</span>
+                <span class="patient-sos-sublabel" id="patient-sos-sublabel">TAP TO ACTIVATE SOS</span>
+              </button>
+            </div>
+          </div>
+          
+          <div class="manual-location-area" style="margin-top:20px; text-align:center;">
+            <p style="font-size:12px; color:#aaa; margin-bottom:8px;">GPS not working? Enter location manually:</p>
+            <div style="display:flex; gap:10px;">
+              <input type="text" id="patient-manual-address" placeholder="e.g. 123 Main St, Connaught Place" style="flex:1; padding:10px; border-radius:6px; border:1px solid #444; background:#222; color:white;" />
+              <button onclick="patientTriggerSOS('manual')" style="padding:10px 15px; background:#ff3d3d; border:none; border-radius:6px; color:white; font-weight:bold; cursor:pointer;">Send</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status Card (shown after SOS triggered) -->
+        <div class="panel-card patient-status-card hidden" id="patient-status-card">
+          <div class="card-header">
+            <span class="card-icon animate-pulse">📡</span>
+            <h2>SOS Active</h2>
+            <span class="sos-badge">LIVE</span>
+          </div>
+          <div class="sos-details">
+            <div class="sos-detail-item">
+              <span class="sd-label">Status</span>
+              <span class="sd-value" id="patient-req-status">Searching...</span>
+            </div>
+            <div class="sos-detail-item">
+              <span class="sd-label">Assigned Ambulance</span>
+              <span class="sd-value" id="patient-req-amb">--</span>
+            </div>
+            <div class="sos-detail-item">
+              <span class="sd-label">Driver</span>
+              <span class="sd-value" id="patient-req-driver">--</span>
+            </div>
+            <div class="sos-detail-item eta-item">
+              <span class="sd-label">ETA</span>
+              <span class="sd-value eta" id="patient-req-eta">-- min</span>
+            </div>
+            <div class="sos-detail-item">
+              <span class="sd-label">Distance</span>
+              <span class="sd-value" id="patient-req-dist">--</span>
+            </div>
+            <div class="sos-detail-item">
+              <span class="sd-label">Target Hospital</span>
+              <span class="sd-value" id="patient-req-hospital">--</span>
+            </div>
+          </div>
+          <button class="resolve-btn" id="patient-cancel-btn" onclick="patientCancelSOS()">
+            ✅ I'm Safe / Cancel SOS
+          </button>
+        </div>
+
+      </div>
+
+      <!-- RIGHT: Map -->
+      <div class="dashboard-panel map-panel">
+        <div class="map-toolbar">
+          <div class="map-toolbar-left">
+            <span class="map-title">📍 Your Location &amp; Ambulance</span>
+          </div>
+          <div class="map-toolbar-right">
+            <button class="map-btn active" id="patient-center-map">⊕ Center</button>
+          </div>
+        </div>
+        <div id="patient-map" class="map-container"></div>
+        <div class="map-legend">
+          <span class="legend-item"><span class="legend-dot me"></span> Your Location</span>
+          <span class="legend-item"><span class="legend-dot ambulance"></span> Ambulance</span>
+          <span class="legend-item"><span class="legend-dot hospital"></span> Hospitals</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  
+  <!-- Global Notification Toast -->
+  <div id="toast-container" class="toast-container"></div>
+  
+  <!-- Global SOS Overlay -->
+  <div id="sos-overlay" class="sos-overlay hidden">
+    <div class="sos-overlay-content">
+      <div class="overlay-icon">🚨</div>
+      <h2>EMERGENCY ALERT!</h2>
+      <p id="sos-overlay-message">Ambulance approaching your area</p>
+      <button onclick="document.getElementById('sos-overlay').classList.add('hidden')">Dismiss</button>
+    </div>
+  </div>
+  
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+  <!-- Leaflet SemiCircle -->
+  <script src="https://cdn.jsdelivr.net/npm/leaflet-semicircle@2.0.4/Semicircle.min.js"></script>
+  
+  <!-- Leaflet Routing Machine -->
+  <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.min.js"></script>
+  
+  <script src="/app.js"></script>
+</body>
+</html>
